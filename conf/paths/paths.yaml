@@ -1,4 +1,4 @@
 # @package _global_
-cache_dir: ??? # Where to save model checkpoints and other assets
-data_dir: ??? # Where to look for datasets by default
-output_dir: ??? # Where to save outputs
+cache_dir: /scratch/public_scratch/toponav/indoor-topo-loc/checkpoints/concept-nodes-cache-dir
+data_dir: /scratch/public_scratch/toponav/indoor-topo-loc/datasets/Replica/
+output_dir: /scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline
