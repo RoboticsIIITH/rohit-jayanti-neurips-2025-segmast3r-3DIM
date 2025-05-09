@@ -10,7 +10,9 @@ from terminaltables import AsciiTable
 import pdb
 from scannet_utils.evaluate_semantic_instance import scannet_eval
 # from mmdet3d.evaluation.functional.instance_seg_eval import scannet_eval
-
+import open3d as o3d
+import trimesh
+from scipy.spatial import cKDTree     # fast CPU KDTree
 
 # 1) We fix this line: info[file_name]['mask'] = mask[i].
 # 2) mask.max() + 1 in for is always equal to 2.
@@ -131,6 +133,88 @@ def read_segments_anno(json_path):
     return [object_to_point], [object_to_class_id], [object_to_conf]
 
 
+def read_segments_anno_nn(json_path: str,
+                          pred_pcd_path: str,
+                          gt_mesh_ply_path: str,
+                          gt_label_path: str,
+                          tau: float = 0.02):
+    """
+    Convert `segments_anno.json` + prediction point cloud into the *vertex‑aligned*
+    mask format required by the ScanNet evaluator.
+
+    Args
+    ----
+    json_path        : path to `segments_anno.json`
+    pred_pcd_path    : path to `point_cloud.pcd` that the indices in json refer to
+    gt_mesh_ply_path : path to `mesh.ply` (ScanNet / Replica GT mesh)
+    gt_label_path    : same txt you already pass to `read_replica_gt`,
+                       used only to know N_gt (faster than re‑parsing ply)
+    tau              : [m] distance cut‑off; GT vertices farther than `tau`
+                       from *any* pred point are left as background (id 0).
+
+    Returns
+    -------
+    pred_instance_masks  : list[torch.Tensor]  –  (n_instances, N_gt)  {0,1}
+    pred_instance_labels : list[torch.Tensor]  –  (n_instances,)       int
+    pred_instance_scores : list[torch.Tensor]  –  (n_instances,)       float
+    """
+    import torch
+
+    # a) prediction cloud  (N_pred × 3)
+    pc_pred = o3d.io.read_point_cloud(pred_pcd_path)
+    pred_xyz = np.asarray(pc_pred.points, dtype=np.float32)
+
+    # b) GT mesh vertices  (N_gt × 3)
+    mesh = trimesh.load(gt_mesh_ply_path, process=False)
+    gt_xyz = mesh.vertices.astype(np.float32)
+    N_gt = gt_xyz.shape[0]                      # ~ 9 M
+
+    # c) gt labels length sanity check (faster than len(gt_xyz) on ply)
+    with open(gt_label_path, "r") as f:
+        assert len(f.readlines()) == N_gt, "mesh.ply and room0.txt disagree!"
+
+    # d) parse segments_anno.json
+    with open(json_path, "r") as f:
+        data = json.load(f)
+
+    max_point_idx = max(max(sg["segments"]) for sg in data["segGroups"])
+    if max_point_idx >= pred_xyz.shape[0]:
+        raise ValueError("segments_anno.json refers to non‑existent point ids")
+
+    # point‑idx → object‑id  (0 = background)
+    point2obj = np.zeros(pred_xyz.shape[0], dtype=np.int32)
+    for sg in data["segGroups"]:
+        obj_id = sg["objectId"] + 1            # +1 so background stays 0
+        for pid in sg["segments"]:
+            point2obj[pid] = obj_id
+    n_objs = point2obj.max()
+
+    # ------------------------------------------------------------------ 2. KDTree transfer
+    kdt = cKDTree(pred_xyz)                    # O(N_pred log N_pred)
+
+    dists, nn_idx = kdt.query(gt_xyz, k=1, distance_upper_bound=tau)
+    #
+    # nn_idx[i] == pred_xyz.shape[0] means "no neighbour within tau"
+    #
+    valid = nn_idx < pred_xyz.shape[0]
+    gt2obj = np.zeros(N_gt, dtype=np.int32)    # default background
+    gt2obj[valid] = point2obj[nn_idx[valid]]
+
+    # ------------------------------------------------------------------ 3. build boolean masks (n_objs × N_gt)
+    masks = np.zeros((n_objs, N_gt), dtype=np.uint8)
+    for obj in range(1, n_objs + 1):
+        masks[obj - 1] = (gt2obj == obj).astype(np.uint8)
+
+    # semantic label & confidence per instance
+    labels = 3 * np.ones(n_objs, dtype=np.int16)       # cat‑agnostic "object"
+    scores = np.ones(n_objs, dtype=np.float32)         # dummy 1.0
+
+    # ------------------------------------------------------------------ 4. wrap as torch & lists (one scene)
+    return [torch.from_numpy(masks)], \
+           [torch.from_numpy(labels)], \
+           [torch.from_numpy(scores)]
+
+
 # No changes in this function. But it now calls updated aggregate_predictions
 # and rename_gt.
 def instance_cat_agnostic_eval(
@@ -202,7 +286,18 @@ def instance_cat_agnostic_eval(
 def main():
     segments_path = "./segments_anno.json"
     gt_file_path = "./replica/ground_truth/room0.txt"
-    pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno(segments_path)
+    gt_mesh_ply_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/datasets/replica-dataset/facebookresearch/Replica-Dataset/dataset/room_0/mesh.ply"
+    gt_label_path = gt_file_path
+    pred_pcd_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/replica_low_room0_cg-detector_2025-05-04-13-43-23.688593/point_cloud.pcd"
+
+    # pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno(segments_path)
+    print(f"Projecting predicted masks to ground truth mesh...")
+    pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno_nn(segments_path, pred_pcd_path, gt_mesh_ply_path, gt_label_path)
+
+    print(f"Projection complete.")
+    print(f"Pred instance masks shape: {pred_instance_masks[0].shape}")
+    print(f"Pred instance labels shape: {pred_instance_labels[0].shape}")
+    print(f"Pred instance scores shape: {pred_instance_scores[0].shape}")
 
     # print(f"{pred_instance_masks.shape = }")
     # print(f"{pred_instance_labels.shape = }")

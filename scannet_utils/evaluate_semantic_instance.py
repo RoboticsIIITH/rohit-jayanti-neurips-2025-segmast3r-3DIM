@@ -261,8 +261,8 @@ def assign_instances_for_scan(pred_info, gt_ids, options, valid_class_ids,
         print(f"{gt_ids.shape = }")
         # print(f"{gt_ids = }\n\n\n")
         # print(f"{len(pred_mask) = } | {len(gt_ids) = }")
-        # if len(pred_mask) != len(gt_ids):
-        #     raise ValueError('len(pred_mask) != len(gt_ids)')
+        if len(pred_mask) != len(gt_ids):
+            raise ValueError('len(pred_mask) != len(gt_ids)')
         # convert to binary
         pred_mask = np.not_equal(pred_mask, 0)
         num = np.count_nonzero(pred_mask)
