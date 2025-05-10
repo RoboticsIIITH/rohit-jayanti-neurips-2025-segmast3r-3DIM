@@ -41,21 +41,38 @@ def main(cfg: DictConfig):
     n_segments = 0
 
     main_map = hydra.utils.instantiate(cfg.mapping)
-
-    for obs in dataloader:
-        segments = perception_pipeline(obs["rgb"], obs["depth"], obs["intrinsics"])
+    obs_prev = next(iter(dataloader))
+    cnt = 0
+    for obs_curr in dataloader:
+        if cnt == 0:
+            cnt += 1
+            continue
+        segments = perception_pipeline(
+            obs_prev["rgb"],
+            obs_prev["depth"],
+            obs_prev["intrinsics"],
+            obs_curr["rgb"],
+            obs_curr["depth"],
+            obs_curr["intrinsics"],
+        )
 
         if segments is None:
             continue
 
         local_map = hydra.utils.instantiate(cfg.mapping)
-        local_map.from_perception(**segments, camera_pose=obs["camera_pose"])
+        local_map.from_perception(**segments, camera_pose=obs_curr["camera_pose"])
 
         main_map += local_map
 
+        obs_prev = obs_curr
+
         progress_bar.update(1)
         n_segments += len(local_map)
-        progress_bar.set_postfix(objects=len(main_map), map_segments=main_map.n_segments, detected_segments=n_segments)
+        progress_bar.set_postfix(
+            objects=len(main_map),
+            map_segments=main_map.n_segments,
+            detected_segments=n_segments,
+        )
 
     # Postprocessing
     main_map.filter_min_segments(n_min_segments=cfg.final_min_segments, grace=False)
@@ -105,7 +122,9 @@ def main(cfg: DictConfig):
     OmegaConf.save(cfg, output_dir_map / "config.yaml")
 
     # Few more stats
-    stats = dict(fps=fps, mapping_time=mapping_time, n_objects=n_objects, n_frames=len(dataset))
+    stats = dict(
+        fps=fps, mapping_time=mapping_time, n_objects=n_objects, n_frames=len(dataset)
+    )
     json.dump(stats, open(output_dir_map / "stats.json", "w"))
 
     # Create symlink to latest map

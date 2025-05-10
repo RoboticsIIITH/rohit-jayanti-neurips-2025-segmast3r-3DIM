@@ -9,10 +9,12 @@ from mmengine.logging import print_log
 from terminaltables import AsciiTable
 import pdb
 from scannet_utils.evaluate_semantic_instance import scannet_eval
+
 # from mmdet3d.evaluation.functional.instance_seg_eval import scannet_eval
 import open3d as o3d
 import trimesh
-from scipy.spatial import cKDTree     # fast CPU KDTree
+from scipy.spatial import cKDTree  # fast CPU KDTree
+
 
 # 1) We fix this line: info[file_name]['mask'] = mask[i].
 # 2) mask.max() + 1 in for is always equal to 2.
@@ -37,11 +39,11 @@ def aggregate_predictions(masks, labels, scores, valid_class_ids):
         info = dict()
         for i in range(mask.shape[0]):
             # match pred_instance['filename'] from assign_instances_for_scan
-            file_name = f'{id}_{i}'
+            file_name = f"{id}_{i}"
             info[file_name] = dict()
-            info[file_name]['mask'] = mask[i]
-            info[file_name]['label_id'] = 3
-            info[file_name]['conf'] = 1.0
+            info[file_name]["mask"] = mask[i]
+            info[file_name]["label_id"] = 3
+            info[file_name]["conf"] = 1.0
         infos.append(info)
     return infos
 
@@ -61,8 +63,7 @@ def rename_gt(gt_semantic_masks, gt_instance_masks, valid_class_ids):
         list[np.array]: Per scene instance masks.
     """
     renamed_instance_masks = []
-    for semantic_mask, instance_mask in zip(gt_semantic_masks,
-                                            gt_instance_masks):
+    for semantic_mask, instance_mask in zip(gt_semantic_masks, gt_instance_masks):
         unique = np.unique(instance_mask)
         assert len(unique) < 1000
         for i in unique:
@@ -70,10 +71,10 @@ def rename_gt(gt_semantic_masks, gt_instance_masks, valid_class_ids):
             semantic_unique = np.unique(semantic_instance)
             assert len(semantic_unique) == 1
             if semantic_unique[0] in valid_class_ids:
-                instance_mask[instance_mask ==
-                              i] = 1000 * semantic_unique[0] + i
+                instance_mask[instance_mask == i] = 1000 * semantic_unique[0] + i
         renamed_instance_masks.append(instance_mask)
     return renamed_instance_masks
+
 
 def read_replica_gt(gt_file_path):
     """Read Replica ground truth file and convert to ScanNet evaluator format.
@@ -85,59 +86,61 @@ def read_replica_gt(gt_file_path):
         np.ndarray: Instance mask in ScanNet format.
     """
     # Read the ground truth file
-    with open(gt_file_path, 'r') as f:
+    with open(gt_file_path, "r") as f:
         lines = f.readlines()
 
     instance_mask = []
     for line in lines:
-        sem_instance_id = int(line) # combined semantic + instance id
+        sem_instance_id = int(line)  # combined semantic + instance id
         instance_mask.append(sem_instance_id)
-    
+
     instance_mask = torch.tensor(instance_mask)
     return [instance_mask]
 
 
 def read_segments_anno(json_path):
     """Read segments_anno.json and create point_id to object_id mapping.
-    
+
     Args:
         json_path (str): Path to segments_anno.json file
-        
+
     Returns:
-        np.ndarray: Array of shape (num_points,) where each element is the object_id 
+        np.ndarray: Array of shape (num_points,) where each element is the object_id
                    for that point_id. Points not in any segment will have object_id 0.
     """
     # Read the JSON file
-    with open(json_path, 'r') as f:
+    with open(json_path, "r") as f:
         data = json.load(f)
-    
+
     # Find the maximum point ID to determine array size
-    max_point_id = 0 # number of points in the point-cloud
-    for seg_group in data['segGroups']:
-        if seg_group['segments']:
-            max_point_id = max(max_point_id, max(seg_group['segments']))
-    
-    num_objects = len(data['segGroups']) # number of objects/instance in the scene
-    
+    max_point_id = 0  # number of points in the point-cloud
+    for seg_group in data["segGroups"]:
+        if seg_group["segments"]:
+            max_point_id = max(max_point_id, max(seg_group["segments"]))
+
+    num_objects = len(data["segGroups"])  # number of objects/instance in the scene
+
     # Initialize array with zeros (0 means no object)
     object_to_point = torch.zeros((num_objects, max_point_id + 1))
     object_to_class_id = 3 * torch.ones(num_objects)
     object_to_conf = torch.ones(num_objects)
-    
+
     # Fill in the object IDs
-    for seg_group in data['segGroups']:
-        object_id = seg_group['objectId']
-        for point_id in seg_group['segments']:
+    for seg_group in data["segGroups"]:
+        object_id = seg_group["objectId"]
+        for point_id in seg_group["segments"]:
             object_to_point[object_id][point_id] = 1
-    
+
     return [object_to_point], [object_to_class_id], [object_to_conf]
 
 
-def read_segments_anno_nn(json_path: str,
-                          pred_pcd_path: str,
-                          gt_mesh_ply_path: str,
-                          gt_label_path: str,
-                          tau: float = 0.02):
+def read_segments_anno_nn(
+    json_path: str,
+    pred_pcd_path: str,
+    gt_mesh_ply_path: str,
+    gt_label_path: str,
+    tau: float = 0.02,
+):
     """
     Convert `segments_anno.json` + prediction point cloud into the *vertex‑aligned*
     mask format required by the ScanNet evaluator.
@@ -167,7 +170,7 @@ def read_segments_anno_nn(json_path: str,
     # b) GT mesh vertices  (N_gt × 3)
     mesh = trimesh.load(gt_mesh_ply_path, process=False)
     gt_xyz = mesh.vertices.astype(np.float32)
-    N_gt = gt_xyz.shape[0]                      # ~ 9 M
+    N_gt = gt_xyz.shape[0]  # ~ 9 M
 
     # c) gt labels length sanity check (faster than len(gt_xyz) on ply)
     with open(gt_label_path, "r") as f:
@@ -184,20 +187,20 @@ def read_segments_anno_nn(json_path: str,
     # point‑idx → object‑id  (0 = background)
     point2obj = np.zeros(pred_xyz.shape[0], dtype=np.int32)
     for sg in data["segGroups"]:
-        obj_id = sg["objectId"] + 1            # +1 so background stays 0
+        obj_id = sg["objectId"] + 1  # +1 so background stays 0
         for pid in sg["segments"]:
             point2obj[pid] = obj_id
     n_objs = point2obj.max()
 
     # ------------------------------------------------------------------ 2. KDTree transfer
-    kdt = cKDTree(pred_xyz)                    # O(N_pred log N_pred)
+    kdt = cKDTree(pred_xyz)  # O(N_pred log N_pred)
 
     dists, nn_idx = kdt.query(gt_xyz, k=1, distance_upper_bound=tau)
     #
     # nn_idx[i] == pred_xyz.shape[0] means "no neighbour within tau"
     #
     valid = nn_idx < pred_xyz.shape[0]
-    gt2obj = np.zeros(N_gt, dtype=np.int32)    # default background
+    gt2obj = np.zeros(N_gt, dtype=np.int32)  # default background
     gt2obj[valid] = point2obj[nn_idx[valid]]
 
     # ------------------------------------------------------------------ 3. build boolean masks (n_objs × N_gt)
@@ -206,28 +209,31 @@ def read_segments_anno_nn(json_path: str,
         masks[obj - 1] = (gt2obj == obj).astype(np.uint8)
 
     # semantic label & confidence per instance
-    labels = 3 * np.ones(n_objs, dtype=np.int16)       # cat‑agnostic "object"
-    scores = np.ones(n_objs, dtype=np.float32)         # dummy 1.0
+    labels = 3 * np.ones(n_objs, dtype=np.int16)  # cat‑agnostic "object"
+    scores = np.ones(n_objs, dtype=np.float32)  # dummy 1.0
 
     # ------------------------------------------------------------------ 4. wrap as torch & lists (one scene)
-    return [torch.from_numpy(masks)], \
-           [torch.from_numpy(labels)], \
-           [torch.from_numpy(scores)]
+    return (
+        [torch.from_numpy(masks)],
+        [torch.from_numpy(labels)],
+        [torch.from_numpy(scores)],
+    )
 
 
 # No changes in this function. But it now calls updated aggregate_predictions
 # and rename_gt.
 def instance_cat_agnostic_eval(
-                            # gt_semantic_masks,
-                            #    gt_instance_masks,
-                            gt_file_path,
-                               pred_instance_masks,
-                               pred_instance_labels,
-                               pred_instance_scores,
-                               valid_class_ids=(3,),
-                               class_labels=['object'],
-                               options=None,
-                               logger=None):
+    # gt_semantic_masks,
+    #    gt_instance_masks,
+    gt_file_path,
+    pred_instance_masks,
+    pred_instance_labels,
+    pred_instance_scores,
+    valid_class_ids=(3,),
+    class_labels=["object"],
+    options=None,
+    logger=None,
+):
     """Instance Segmentation Evaluation.
 
     Evaluate the result of the instance segmentation.
@@ -251,14 +257,14 @@ def instance_cat_agnostic_eval(
     """
     assert len(valid_class_ids) == len(class_labels)
     id_to_label = {
-        valid_class_ids[i]: class_labels[i]
-        for i in range(len(valid_class_ids))
+        valid_class_ids[i]: class_labels[i] for i in range(len(valid_class_ids))
     }
     preds = aggregate_predictions(
         masks=pred_instance_masks,
         labels=pred_instance_labels,
         scores=pred_instance_scores,
-        valid_class_ids=valid_class_ids)
+        valid_class_ids=valid_class_ids,
+    )
     # for mask in gt_semantic_masks:
     #     mask[mask > -1] = 3
     gts = read_replica_gt(gt_file_path)
@@ -268,33 +274,40 @@ def instance_cat_agnostic_eval(
         gts=gts,
         options=options,
         valid_class_ids=(3,),
-        class_labels=['object'],
-        id_to_label={3: 'object'})
-    header = ['classes', 'AP_0.25', 'AP_0.50', 'AP']
+        class_labels=["object"],
+        id_to_label={3: "object"},
+    )
+    header = ["classes", "AP_0.25", "AP_0.50", "AP"]
     rows = []
-    for label, data in metrics['classes'].items():
-        aps = [data['ap25%'], data['ap50%'], data['ap']]
-        rows.append([label] + [f'{ap:.4f}' for ap in aps])
-    aps = metrics['all_ap_25%'], metrics['all_ap_50%'], metrics['all_ap']
-    footer = ['Overall'] + [f'{ap:.4f}' for ap in aps]
+    for label, data in metrics["classes"].items():
+        aps = [data["ap25%"], data["ap50%"], data["ap"]]
+        rows.append([label] + [f"{ap:.4f}" for ap in aps])
+    aps = metrics["all_ap_25%"], metrics["all_ap_50%"], metrics["all_ap"]
+    footer = ["Overall"] + [f"{ap:.4f}" for ap in aps]
     table = AsciiTable([header] + rows + [footer])
     table.inner_footing_row_border = True
-    print_log('\n' + table.table, logger=logger)
+    print_log("\n" + table.table, logger=logger)
     return metrics
 
 
 def main():
-    segments_path = "./segments_anno.json"
+    EXP_NAME = "latest_map"
+    pred_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{EXP_NAME}/point_cloud.pcd"
+    segments_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{EXP_NAME}/segments_anno.json"
     gt_file_path = "./replica/ground_truth/room0.txt"
     gt_mesh_ply_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/datasets/replica-dataset/facebookresearch/Replica-Dataset/dataset/room_0/mesh.ply"
     gt_label_path = gt_file_path
-    pred_pcd_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/replica_low_room0_cg-detector_2025-05-04-13-43-23.688593/point_cloud.pcd"
+    # pred_pcd_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/replica_low_room0_cg-detector_2025-05-04-13-43-23.688593/point_cloud.pcd"
 
     # pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno(segments_path)
-    print(f"Projecting predicted masks to ground truth mesh...")
-    pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno_nn(segments_path, pred_pcd_path, gt_mesh_ply_path, gt_label_path)
+    print("Projecting predicted masks to ground truth mesh...")
+    pred_instance_masks, pred_instance_labels, pred_instance_scores = (
+        read_segments_anno_nn(
+            segments_path, pred_pcd_path, gt_mesh_ply_path, gt_label_path
+        )
+    )
 
-    print(f"Projection complete.")
+    print("Projection complete.")
     print(f"Pred instance masks shape: {pred_instance_masks[0].shape}")
     print(f"Pred instance labels shape: {pred_instance_labels[0].shape}")
     print(f"Pred instance scores shape: {pred_instance_scores[0].shape}")
@@ -304,14 +317,11 @@ def main():
     # print(f"{pred_instance_scores.shape = }")
 
     metrics = instance_cat_agnostic_eval(
-        gt_file_path,
-        pred_instance_masks,
-        pred_instance_labels,
-        pred_instance_scores        
+        gt_file_path, pred_instance_masks, pred_instance_labels, pred_instance_scores
     )
 
     print(metrics)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

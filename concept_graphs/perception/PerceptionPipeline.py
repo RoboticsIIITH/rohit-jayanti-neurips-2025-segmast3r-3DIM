@@ -4,7 +4,7 @@ import torch
 import numpy as np
 from pathlib import Path
 import copy
-from .ft_extraction.FeatureExtractor import FeatureExtractor
+from .ft_extraction.SegFeatureExtractor import SegFeatureExtractor
 from .segmentation.SegmentationModel import SegmentationModel
 from .rgbd_to_pcd import rgbd_to_object_pcd
 from .segmentation.utils import (
@@ -24,7 +24,7 @@ class PerceptionPipeline:
         self,
         segmentation_model: SegmentationModel,
         segment_scoring_method: str,
-        ft_extractor: FeatureExtractor,
+        ft_extractor: SegFeatureExtractor,
         inflate_bbox_px: int,
         depth_trunc: float,
         mask_subtract_contained: bool,
@@ -64,95 +64,153 @@ class PerceptionPipeline:
             os.makedirs(self.debug_dir / "segments", exist_ok=True)
 
     def __call__(
-        self, rgb: np.ndarray, depth: np.ndarray, intrinsics: np.ndarray
+        self, rgb1: np.ndarray, depth1: np.ndarray, intrinsics1: np.ndarray,
+                rgb2: np.ndarray, depth2: np.ndarray, intrinsics2: np.ndarray
     ) -> Dict[str, Union[np.ndarray, List[np.ndarray]]]:
-        masks, bbox, conf = self.segmentation_model(rgb)
+        masks1, bbox1, conf1 = self.segmentation_model(rgb1)
+        masks2, bbox2, conf2 = self.segmentation_model(rgb2)
 
-        if masks is None or bbox is None or conf is None:
+        if masks1 is None or bbox1 is None or conf1 is None:
+            return None
+        
+        if masks2 is None or bbox2 is None or conf2 is None:
             return None
 
         # Penalty if original bbox touches image border
-        h, w = rgb.shape[:2]
-        touches_left = bbox[:, 0] <= 0
-        touches_right = bbox[:, 2] >= w - 1
-        touches_top = bbox[:, 1] <= 0
-        touches_bottom = bbox[:, 3] >= h - 1
-        touches_border = touches_left | touches_right | touches_top | touches_bottom
-        touches_border = touches_border.cpu().numpy()
+        # h, w = rgb1.shape[:2]
+        # touches_left1 = bbox1[:, 0] <= 0
+        # touches_right1 = bbox1[:, 2] >= w - 1
+        # touches_top1 = bbox1[:, 1] <= 0
+        # touches_bottom1 = bbox1[:, 3] >= h - 1
+        # touches_border1 = touches_left1 | touches_right1 | touches_top1 | touches_bottom1
+        # touches_border1 = touches_border1.cpu().numpy()
 
-        if self.inflate_bbox_px > 0:
-            bbox = safe_bbox_inflate(
-                bbox, self.inflate_bbox_px, rgb.shape[1], rgb.shape[0]
-            )
+        # h, w = rgb2.shape[:2]
+        # touches_left2 = bbox2[:, 0] <= 0
+        # touches_right2 = bbox2[:, 2] >= w - 1
+        # touches_top2 = bbox2[:, 1] <= 0
+        # touches_bottom2 = bbox2[:, 3] >= h - 1
+        # touches_border2 = touches_left2 | touches_right2 | touches_top2 | touches_bottom2
+        # touches_border2 = touches_border2.cpu().numpy()
 
-        if self.mask_subtract_contained:
-            masks = mask_subtract_contained(bbox, masks)
+        # if self.inflate_bbox_px > 0:
+        #     bbox1 = safe_bbox_inflate(
+        #         bbox1, self.inflate_bbox_px, rgb1.shape[1], rgb1.shape[0]
+        #     )
+        #     bbox2 = safe_bbox_inflate(
+        #         bbox2, self.inflate_bbox_px, rgb2.shape[1], rgb2.shape[0]
+        #     )
 
-        masks, bbox, conf = (
-            masks.cpu().numpy(),
-            bbox.cpu().numpy(),
-            conf.cpu().numpy(),
+        # if self.mask_subtract_contained:
+        #     masks1 = mask_subtract_contained(bbox1, masks1)
+        #     masks2 = mask_subtract_contained(bbox2, masks2)
+
+        # masks1, bbox1, conf1 = (
+        #     masks1.cpu().numpy(),
+        #     bbox1.cpu().numpy(),
+        #     conf1.cpu().numpy(),
+        # )
+
+        # masks2, bbox2, conf2 = (
+        #     masks2.cpu().numpy(),
+        #     bbox2.cpu().numpy(),
+        #     conf2.cpu().numpy(),
+        # )
+
+        masks1, conf1 = (
+            masks1.cpu().numpy(),
+            conf1.cpu().numpy(),
         )
 
-        areas = masks.sum(axis=-1).sum(axis=-1)
+        masks2, conf2 = (
+            masks2.cpu().numpy(),
+            conf2.cpu().numpy(),
+        )
+
+        areas1 = masks1.sum(axis=-1).sum(axis=-1)
+        areas2 = masks2.sum(axis=-1).sum(axis=-1)
 
         # Choose scoring method
         if self.segment_scoring_method == "confidence":
-            scores = conf
+            scores1 = conf1
+            scores2 = conf2
         elif self.segment_scoring_method == "area":
-            scores = areas
+            scores1 = areas1
+            scores2 = areas2
         else:
             raise ValueError(
                 f"Invalid segment scoring method: {self.segment_scoring_method}"
             )
 
-        # Penalty for touching border
-        if touches_border.any():
-            scores[touches_border] = scores[touches_border] * 0.10
+        # # Penalty for touching border
+        # if touches_border1.any():
+        #     scores1[touches_border1] = scores1[touches_border1] * 0.10
+        # if touches_border2.any():
+        #     scores2[touches_border2] = scores2[touches_border2] * 0.10
 
         # Segment filtering
-        keep = areas > self.min_mask_area_px
-        masks, bbox, scores = masks[keep], bbox[keep], scores[keep]
+        keep1 = areas1 > self.min_mask_area_px
+        keep2 = areas2 > self.min_mask_area_px
+        masks1, bbox1, scores1 = masks1[keep1], bbox1[keep1], scores1[keep1]
+        masks2, bbox2, scores2 = masks2[keep2], bbox2[keep2], scores2[keep2]
+        
+        # masks1, scores1 = masks1[keep1], scores1[keep1]
+        # masks2, scores2 = masks2[keep2], scores2[keep2]
 
-        mask_crops = extract_mask_crops(masks, bbox)
-        rgb_crops = extract_rgb_crops(rgb, bbox, mask_crops)
-        rgb_crops_bg = extract_rgb_crops(rgb, bbox, mask_crops, self.crop_bg_color)
+        mask_crops2 = extract_mask_crops(masks2, bbox2)
+        rgb_crops2 = extract_rgb_crops(rgb2, bbox2, mask_crops2)
 
-        features = self.ft_extractor(rgb_crops_bg)
+        match_results, features1, features2 = self.ft_extractor(
+            rgb1,
+            rgb2,
+            masks1,
+            masks2
+        )
 
         if self.bg_features is not None:
-            sim = self.semantic_similarity(features, self.bg_features)
-            bg = (sim > self.bg_sim_thresh).any(dim=1).cpu().numpy()
-        else:
-            bg = np.zeros(len(features), dtype=bool)
+            raise NotImplementedError(
+                "Background features are not implemented yet."
+            )
 
-        features = features.cpu().numpy()
+        features1 = features1.cpu().numpy()
+        features2 = features2.cpu().numpy()
+        features1 = features1.squeeze(0).T
+        features2 = features2.squeeze(0).T
 
-        pcd_points, pcd_rgb = rgbd_to_object_pcd(
-            rgb, depth, masks, intrinsics, depth_trunc=self.depth_trunc
+        pcd_points2, pcd_rgb2 = rgbd_to_object_pcd(
+            rgb2, depth2, masks2, intrinsics2, depth_trunc=self.depth_trunc
         )
+
+        print(f"Shape of pcd_points2: {len(pcd_points2)}")
+        print(f"Shape of pcd_rgb2: {len(pcd_rgb2)}")
+        print(f"Shape of rgb_crops2: {len(rgb_crops2)}")
+        print(f"Shape of mask_crops2: {len(mask_crops2)}")
+        print(f"Shape of features2: {features2.shape}")
 
         if self.debug_images:
             from concept_graphs.viz.segmentation import plot_segments
             import matplotlib.pyplot as plt
 
             img_name = str(self.debug_counter).zfill(7) + ".png"
-            plot_segments(rgb, torch.from_numpy(masks))
+            plot_segments(rgb1, torch.from_numpy(masks2))
             plt.savefig(self.debug_dir / "segments" / img_name)
             plt.close()
             self.debug_counter += 1
 
         # Filter empty point clouds. They can happen at this stage because of depth truncation
-        mask = [len(p) > self.min_points_pcd for p in pcd_points]
+        mask = [len(p) > self.min_points_pcd for p in pcd_points2]
+        print(f"Shape of mask: {(np.array(mask).shape)}")
 
         result = dict(
-            rgb_crops=filter_list(rgb_crops, mask),
-            mask_crops=filter_list(mask_crops, mask),
-            features=features[mask],
-            pcd_points=filter_list(pcd_points, mask),
-            pcd_rgb=filter_list(pcd_rgb, mask),
-            scores=scores[mask],
-            is_bg=bg[mask],
+            rgb_crops=filter_list(rgb_crops2, mask),
+            mask_crops=filter_list(mask_crops2, mask),
+            features=features2[mask],
+            pcd_points=filter_list(pcd_points2, mask),
+            pcd_rgb=filter_list(pcd_rgb2, mask),
+            scores=scores2[mask],
+            # is_bg=bg[mask],
+            # TODO: add bg mask
+            is_bg=[False] * len(mask),
         )
 
         # TEMP FIX. This seems to help with memory.
