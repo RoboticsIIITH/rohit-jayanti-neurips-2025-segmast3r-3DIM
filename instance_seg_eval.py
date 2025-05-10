@@ -76,6 +76,9 @@ def rename_gt(gt_semantic_masks, gt_instance_masks, valid_class_ids):
     return renamed_instance_masks
 
 
+VALID_CLASS_IDS = np.asarray([3, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 26, 29, 34, 35, 37, 44, 47, 52, 54, 56, 59, 60, 61, 62, 63, 64, 65, 70, 71, 76, 78, 79, 80, 82, 83, 87, 88, 91, 92, 95, 97, 98])
+
+
 def read_replica_gt(gt_file_path):
     """Read Replica ground truth file and convert to ScanNet evaluator format.
 
@@ -86,14 +89,23 @@ def read_replica_gt(gt_file_path):
         np.ndarray: Instance mask in ScanNet format.
     """
     # Read the ground truth file
-    with open(gt_file_path, "r") as f:
+    with open(gt_file_path, 'r') as f:
         lines = f.readlines()
 
     instance_mask = []
     for line in lines:
-        sem_instance_id = int(line)  # combined semantic + instance id
-        instance_mask.append(sem_instance_id)
-
+        sem_instance_id = int(line) # combined semantic + instance id
+        if sem_instance_id != 0 and sem_instance_id != 255:
+            instance_id = sem_instance_id % 1000
+            class_id = sem_instance_id // 1000
+            if class_id not in VALID_CLASS_IDS:
+                instance_mask.append(0)
+                continue
+            new_sem_instance_id = ((3 * 1000) + instance_id)
+            instance_mask.append(new_sem_instance_id)
+        else:
+            instance_mask.append(0)
+    
     instance_mask = torch.tensor(instance_mask)
     return [instance_mask]
 
@@ -139,7 +151,7 @@ def read_segments_anno_nn(
     pred_pcd_path: str,
     gt_mesh_ply_path: str,
     gt_label_path: str,
-    tau: float = 0.02,
+    tau: float = 0.1,
 ):
     """
     Convert `segments_anno.json` + prediction point cloud into the *vertex-aligned*
@@ -297,7 +309,6 @@ def main():
     gt_file_path = "./replica/ground_truth/room0.txt"
     gt_mesh_ply_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/datasets/replica-dataset/facebookresearch/Replica-Dataset/dataset/room_0/mesh.ply"
     gt_label_path = gt_file_path
-    # pred_pcd_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/replica_low_room0_cg-detector_2025-05-04-13-43-23.688593/point_cloud.pcd"
 
     # pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno(segments_path)
     print("Projecting predicted masks to ground truth mesh...")
@@ -308,9 +319,6 @@ def main():
     )
 
     print("Projection complete.")
-    print(f"Pred instance masks shape: {pred_instance_masks[0].shape}")
-    print(f"Pred instance labels shape: {pred_instance_labels[0].shape}")
-    print(f"Pred instance scores shape: {pred_instance_scores[0].shape}")
 
     # print(f"{pred_instance_masks.shape = }")
     # print(f"{pred_instance_labels.shape = }")

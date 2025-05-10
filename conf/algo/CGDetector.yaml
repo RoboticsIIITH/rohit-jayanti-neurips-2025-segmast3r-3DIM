@@ -2,6 +2,7 @@
 defaults:
   - base
   - /ft_extraction: SegFeat
+  - /ft_extraction_clip: CLIP_H14
   - override /segmentation: YoloMobileSAM
   - _self_
 

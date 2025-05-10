@@ -30,14 +30,16 @@ def main(cfg: DictConfig):
 
     segmentation_model = hydra.utils.instantiate(cfg.segmentation)
     ft_extractor = hydra.utils.instantiate(cfg.ft_extraction)
+    ft_extractor_clip = hydra.utils.instantiate(cfg.ft_extraction_clip)
 
     print(f"Loaded segmentation model {cfg.segmentation}.")
     print(f"Loaded feature extractor {cfg.ft_extraction}.")
-    print(f"Name of ft_extractor: {ft_extractor.name}")
-    print(f"Name of segmentation_model: {segmentation_model.name}")
+    # print(f"Name of ft_extractor: {ft_extractor.name}")
+    # print(f"Name of segmentation_model: {segmentation_model.name}")
 
     perception_pipeline = hydra.utils.instantiate(
-        cfg.perception, segmentation_model=segmentation_model, ft_extractor=ft_extractor
+        cfg.perception, segmentation_model=segmentation_model, ft_extractor=ft_extractor, 
+        ft_extractor_clip=ft_extractor_clip
     )
 
     log.info("Mapping...")
@@ -70,7 +72,7 @@ def main(cfg: DictConfig):
 
         main_map += local_map
 
-        obs_prev = obs_curr
+        obs_prev = obs_curr.copy()
 
         progress_bar.update(1)
         n_segments += len(local_map)

@@ -72,9 +72,11 @@ def main(pcd_path, segments_anno_path, output_pcd_path):
 
 
 # Example usage
-MAP_NAME = "map_ours_2"  # Replace with your map name
-pcd_path = f"results/{MAP_NAME}/point_cloud.pcd"  # Replace with your PCD file path
-segments_anno_path = f"results/{MAP_NAME}/segments_anno.json"  # Replace with your segments annotation file path
-output_pcd_path = f"results/{MAP_NAME}/colored_pcd.pcd"  # Replace with the desired output PCD file path
+# exp_name = "replica_low_room0_cg-detector_2025-05-06-12-57-39.353768"
+exp_name = "latest_map"
+segments_anno_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/segments_anno.json"
+pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/point_cloud.pcd"
+
+output_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/colored_pcd.pcd"
 
 main(pcd_path, segments_anno_path, output_pcd_path)
