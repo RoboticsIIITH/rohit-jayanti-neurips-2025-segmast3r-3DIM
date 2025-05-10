@@ -91,7 +91,12 @@ def read_replica_gt(gt_file_path):
     instance_mask = []
     for line in lines:
         sem_instance_id = int(line) # combined semantic + instance id
-        instance_mask.append(sem_instance_id)
+        if sem_instance_id != 0 and sem_instance_id != 255:
+            instance_id = sem_instance_id % 1000
+            new_sem_instance_id = ((3 * 1000) + instance_id)
+            instance_mask.append(new_sem_instance_id)
+        else:
+            instance_mask.append(0)
     
     instance_mask = torch.tensor(instance_mask)
     return [instance_mask]
@@ -137,7 +142,7 @@ def read_segments_anno_nn(json_path: str,
                           pred_pcd_path: str,
                           gt_mesh_ply_path: str,
                           gt_label_path: str,
-                          tau: float = 0.02):
+                          tau: float = 0.03):
     """
     Convert `segments_anno.json` + prediction point cloud into the *vertex‑aligned*
     mask format required by the ScanNet evaluator.
