@@ -285,13 +285,14 @@ def instance_cat_agnostic_eval(
 
 
 def main():
-    segments_path = "./segments_anno.json"
+    exp_name = "latest_map"
+    segments_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/segments_anno.json"
+    pred_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/point_cloud.pcd"
+    
     gt_file_path = "./replica/ground_truth/room0.txt"
     gt_mesh_ply_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/datasets/replica-dataset/facebookresearch/Replica-Dataset/dataset/room_0/mesh.ply"
     gt_label_path = gt_file_path
-    pred_pcd_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/replica_low_room0_cg-detector_2025-05-04-13-43-23.688593/point_cloud.pcd"
 
-    # pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno(segments_path)
     print(f"Projecting predicted masks to ground truth mesh...")
     pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno_nn(segments_path, pred_pcd_path, gt_mesh_ply_path, gt_label_path)
 
