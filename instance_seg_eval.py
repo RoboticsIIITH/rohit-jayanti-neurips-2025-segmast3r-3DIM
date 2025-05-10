@@ -142,7 +142,7 @@ def read_segments_anno_nn(
     tau: float = 0.02,
 ):
     """
-    Convert `segments_anno.json` + prediction point cloud into the *vertex‑aligned*
+    Convert `segments_anno.json` + prediction point cloud into the *vertex-aligned*
     mask format required by the ScanNet evaluator.
 
     Args
@@ -151,15 +151,15 @@ def read_segments_anno_nn(
     pred_pcd_path    : path to `point_cloud.pcd` that the indices in json refer to
     gt_mesh_ply_path : path to `mesh.ply` (ScanNet / Replica GT mesh)
     gt_label_path    : same txt you already pass to `read_replica_gt`,
-                       used only to know N_gt (faster than re‑parsing ply)
-    tau              : [m] distance cut‑off; GT vertices farther than `tau`
-                       from *any* pred point are left as background (id 0).
+                       used only to know N_gt (faster than re-parsing ply)
+    tau              : [m] distance cut-off; GT vertices farther than `tau`
+                       from *any* pred point are left as background (id 0).
 
     Returns
     -------
-    pred_instance_masks  : list[torch.Tensor]  –  (n_instances, N_gt)  {0,1}
-    pred_instance_labels : list[torch.Tensor]  –  (n_instances,)       int
-    pred_instance_scores : list[torch.Tensor]  –  (n_instances,)       float
+    pred_instance_masks  : list[torch.Tensor]  -  (n_instances, N_gt)  {0,1}
+    pred_instance_labels : list[torch.Tensor]  -  (n_instances,)       int
+    pred_instance_scores : list[torch.Tensor]  -  (n_instances,)       float
     """
     import torch
 
