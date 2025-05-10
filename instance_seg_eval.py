@@ -221,13 +221,14 @@ def instance_cat_agnostic_eval(
                             # gt_semantic_masks,
                             #    gt_instance_masks,
                             gt_file_path,
-                               pred_instance_masks,
-                               pred_instance_labels,
-                               pred_instance_scores,
-                               valid_class_ids=(3,),
-                               class_labels=['object'],
-                               options=None,
-                               logger=None):
+                            pred_instance_masks,
+                            pred_instance_labels,
+                            pred_instance_scores,
+                            valid_class_ids=(3,),
+                            class_labels=['object'],
+                            options=None,
+                            logger=None
+                        ):
     """Instance Segmentation Evaluation.
 
     Evaluate the result of the instance segmentation.
