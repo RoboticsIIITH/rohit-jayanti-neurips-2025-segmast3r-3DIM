@@ -199,12 +199,15 @@ def compute_averages(aps, options, class_labels):
     d_inf = 0
     o50 = np.where(np.isclose(options['overlaps'], 0.5))
     o25 = np.where(np.isclose(options['overlaps'], 0.25))
+    o1 = np.where(np.isclose(options['overlaps'], 0.05))
+
     o_all_but25 = np.where(
         np.logical_not(np.isclose(options['overlaps'], 0.25)))
     avg_dict = {}
     avg_dict['all_ap'] = np.nanmean(aps[d_inf, :, o_all_but25])
     avg_dict['all_ap_50%'] = np.nanmean(aps[d_inf, :, o50])
     avg_dict['all_ap_25%'] = np.nanmean(aps[d_inf, :, o25])
+    avg_dict['all_ap_5%'] = np.nanmean(aps[d_inf, :, o1])
     avg_dict['classes'] = {}
     for (li, label_name) in enumerate(class_labels):
         avg_dict['classes'][label_name] = {}
@@ -214,6 +217,8 @@ def compute_averages(aps, options, class_labels):
                                                                   o50])
         avg_dict['classes'][label_name]['ap25%'] = np.average(aps[d_inf, li,
                                                                   o25])
+        avg_dict['classes'][label_name]['ap5%'] = np.average(aps[d_inf, li,
+                                                                  o1])
     return avg_dict
 
 
@@ -342,7 +347,7 @@ def get_options(options=None):
     """
     assert options is None or isinstance(options, dict)
     _options = dict(
-        overlaps=np.append(np.arange(0.5, 0.95, 0.05), 0.25),
+        overlaps=np.append(np.arange(0.5, 0.95, 0.05), (0.25, 0.05)),
         min_region_sizes=np.array([100]),
         distance_threshes=np.array([float('inf')]),
         distance_confs=np.array([-float('inf')]))

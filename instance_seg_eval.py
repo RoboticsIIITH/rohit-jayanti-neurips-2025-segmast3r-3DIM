@@ -277,12 +277,12 @@ def instance_cat_agnostic_eval(
         class_labels=["object"],
         id_to_label={3: "object"},
     )
-    header = ["classes", "AP_0.25", "AP_0.50", "AP"]
+    header = ["classes", "AP_0.05", "AP_0.25", "AP_0.50", "AP"]
     rows = []
     for label, data in metrics["classes"].items():
-        aps = [data["ap25%"], data["ap50%"], data["ap"]]
+        aps = [data["ap5%"], data["ap25%"], data["ap50%"], data["ap"]]
         rows.append([label] + [f"{ap:.4f}" for ap in aps])
-    aps = metrics["all_ap_25%"], metrics["all_ap_50%"], metrics["all_ap"]
+    aps = metrics["all_ap_5%"], metrics["all_ap_25%"], metrics["all_ap_50%"], metrics["all_ap"]
     footer = ["Overall"] + [f"{ap:.4f}" for ap in aps]
     table = AsciiTable([header] + rows + [footer])
     table.inner_footing_row_border = True

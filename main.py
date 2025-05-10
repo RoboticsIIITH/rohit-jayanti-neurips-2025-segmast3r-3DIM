@@ -30,6 +30,12 @@ def main(cfg: DictConfig):
 
     segmentation_model = hydra.utils.instantiate(cfg.segmentation)
     ft_extractor = hydra.utils.instantiate(cfg.ft_extraction)
+
+    print(f"Loaded segmentation model {cfg.segmentation}.")
+    print(f"Loaded feature extractor {cfg.ft_extraction}.")
+    print(f"Name of ft_extractor: {ft_extractor.name}")
+    print(f"Name of segmentation_model: {segmentation_model.name}")
+
     perception_pipeline = hydra.utils.instantiate(
         cfg.perception, segmentation_model=segmentation_model, ft_extractor=ft_extractor
     )
