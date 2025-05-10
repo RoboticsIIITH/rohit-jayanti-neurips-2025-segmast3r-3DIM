@@ -167,10 +167,17 @@ class PerceptionPipeline:
             masks2
         )
 
+        print(f"Self.bg_features: {self.bg_features}")
+        print(f"Self.bg_classes: {self.bg_classes}")
+
         if self.bg_features is not None:
             raise NotImplementedError(
                 "Background features are not implemented yet."
             )
+        else:
+            print("\n\n\n")
+            print(f"BG Features: {self.bg_features}")
+            print('\n\n\n')
 
         features1 = features1.cpu().numpy()
         features2 = features2.cpu().numpy()
