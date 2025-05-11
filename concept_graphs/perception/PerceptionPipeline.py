@@ -199,7 +199,7 @@ class PerceptionPipeline:
         mask = [len(p) > self.min_points_pcd for p in pcd_points2]
 
         # concatenate clip features and features
-        features2 = np.concatenate((features2, clip_features2), axis=1)
+        # features2 = np.concatenate((features2, clip_features2), axis=1)
 
         result = dict(
             rgb_crops=filter_list(rgb_crops2, mask),

@@ -77,12 +77,14 @@ class CombinedSimilarity:
         semantic_sim_thresh: float,
         geometric_sim_thresh: float,
         sim_thresh: float,
+        alpha: float = 0.5,
     ):
         self.geometric_similarity = geometric_similarity
         self.semantic_similarity = semantic_similarity
         self.semantic_sim_thresh = semantic_sim_thresh
         self.geometric_sim_thresh = geometric_sim_thresh
         self.sim_thresh = sim_thresh
+        self.alpha = alpha
 
     def __call__(
         self,
@@ -102,12 +104,12 @@ class CombinedSimilarity:
         if mask_diagonal:
             semantic_sim.fill_diagonal_(-1)
             geometric_sim.fill_diagonal_(-1)
-
-        combined = (geometric_sim + semantic_sim) / 2
+        print(f"Running with alpha={self.alpha}")
+        combined = self.alpha * semantic_sim + (1 - self.alpha) * geometric_sim
         mergeable = (
-            (geometric_sim > self.geometric_sim_thresh)
-            & (semantic_sim > self.semantic_sim_thresh)
-            & (combined > self.sim_thresh)
+            (geometric_sim > self.geometric_sim_thresh) &
+            (semantic_sim > self.semantic_sim_thresh) &
+            (combined > self.sim_thresh)
         )
 
         combined_masked = torch.where(mergeable, combined, -torch.ones_like(combined))

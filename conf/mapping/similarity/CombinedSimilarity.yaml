@@ -8,4 +8,5 @@ semantic_similarity:
   _target_: concept_graphs.mapping.similarity.semantic.CosineSimilarity01
 geometric_sim_thresh: 0.0
 semantic_sim_thresh: 0.0
+alpha: 0.5
 sim_thresh: ${sim_thresh}
