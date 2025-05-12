@@ -9,3 +9,4 @@ semantic_similarity:
 geometric_sim_thresh: 0.0
 semantic_sim_thresh: 0.0
 sim_thresh: ${sim_thresh}
+alpha: 0.5

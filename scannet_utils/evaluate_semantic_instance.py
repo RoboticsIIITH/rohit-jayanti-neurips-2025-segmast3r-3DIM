@@ -256,9 +256,9 @@ def assign_instances_for_scan(pred_info, gt_ids, options, valid_class_ids,
         label_name = id_to_label[label_id]
         # read the mask
         pred_mask = pred_info[pred_mask_file]['mask']
-        print(f"{type(pred_mask) = } | {type(gt_ids) = }")
-        print(f"{pred_mask.shape = }\n\n\n")
-        print(f"{gt_ids.shape = }")
+        # print(f"{type(pred_mask) = } | {type(gt_ids) = }")
+        # print(f"{pred_mask.shape = }\n\n\n")
+        # print(f"{gt_ids.shape = }")
         # print(f"{gt_ids = }\n\n\n")
         # print(f"{len(pred_mask) = } | {len(gt_ids) = }")
         if len(pred_mask) != len(gt_ids):

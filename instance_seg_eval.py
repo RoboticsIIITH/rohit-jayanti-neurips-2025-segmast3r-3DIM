@@ -13,6 +13,9 @@ from scannet_utils.evaluate_semantic_instance import scannet_eval
 import open3d as o3d
 import trimesh
 from scipy.spatial import cKDTree     # fast CPU KDTree
+import argparse
+from pathlib import Path
+
 
 # 1) We fix this line: info[file_name]['mask'] = mask[i].
 # 2) mask.max() + 1 in for is always equal to 2.
@@ -75,6 +78,11 @@ def rename_gt(gt_semantic_masks, gt_instance_masks, valid_class_ids):
         renamed_instance_masks.append(instance_mask)
     return renamed_instance_masks
 
+
+
+VALID_CLASS_IDS = np.asarray([3, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 26, 29, 34, 35, 37, 44, 47, 52, 54, 56, 59, 60, 61, 62, 63, 64, 65, 70, 71, 76, 78, 79, 80, 82, 83, 87, 88, 91, 92, 95, 97, 98])
+
+
 def read_replica_gt(gt_file_path):
     """Read Replica ground truth file and convert to ScanNet evaluator format.
 
@@ -93,6 +101,10 @@ def read_replica_gt(gt_file_path):
         sem_instance_id = int(line) # combined semantic + instance id
         if sem_instance_id != 0 and sem_instance_id != 255:
             instance_id = sem_instance_id % 1000
+            class_id = sem_instance_id // 1000
+            if class_id not in VALID_CLASS_IDS:
+                instance_mask.append(0)
+                continue
             new_sem_instance_id = ((3 * 1000) + instance_id)
             instance_mask.append(new_sem_instance_id)
         else:
@@ -289,36 +301,124 @@ def instance_cat_agnostic_eval(
     return metrics
 
 
-def main():
-    exp_name = "latest_map"
-    segments_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/segments_anno.json"
-    pred_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/point_cloud.pcd"
+def run_evaluation(map_dir: str, tau_value: float, gt_file_path: str, gt_mesh_ply_path: str, logger=None):
+    """
+    Runs instance segmentation evaluation for a given map and tau value.
+
+    Args:
+        map_dir (str): Path to the directory containing the map data (e.g., point_cloud.pcd, segments_anno.json).
+        tau_value (float): Tau value for read_segments_anno_nn.
+        gt_file_path (str): Path to the ground truth file (e.g., 'office0.txt').
+        gt_mesh_ply_path (str): Path to the ground truth mesh PLY file.
+        logger: Logger for scannet_eval.
+
+    Returns:
+        dict: A dictionary containing AP, AP25, and AP50 metrics.
+    """
+    map_dir_path = Path(map_dir)
+    pred_pcd_path = map_dir_path / "point_cloud.pcd"
+    segments_path = map_dir_path / "segments_anno.json"
     
-    gt_file_path = "./replica/ground_truth/room0.txt"
-    gt_mesh_ply_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/datasets/replica-dataset/facebookresearch/Replica-Dataset/dataset/room_0/mesh.ply"
+    # gt_label_path is typically the same as gt_file_path for this script
     gt_label_path = gt_file_path
 
-    print(f"Projecting predicted masks to ground truth mesh...")
-    pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno_nn(segments_path, pred_pcd_path, gt_mesh_ply_path, gt_label_path)
+    print_log(f"Evaluating map: {map_dir} with tau: {tau_value}", logger=logger)
+    print_log(f"Using pred_pcd_path: {pred_pcd_path}", logger=logger)
+    print_log(f"Using segments_path: {segments_path}", logger=logger)
+    print_log(f"Using gt_file_path: {gt_file_path}", logger=logger)
+    print_log(f"Using gt_mesh_ply_path: {gt_mesh_ply_path}", logger=logger)
 
-    print(f"Projection complete.")
-    print(f"Pred instance masks shape: {pred_instance_masks[0].shape}")
-    print(f"Pred instance labels shape: {pred_instance_labels[0].shape}")
-    print(f"Pred instance scores shape: {pred_instance_scores[0].shape}")
+    if not pred_pcd_path.exists():
+        print_log(f"Error: Prediction PCD file not found at {pred_pcd_path}", logger=logger, level=logging.ERROR)
+        return {"AP": 0.0, "AP25": 0.0, "AP50": 0.0, "error": "pred_pcd_path not found"}
+    if not segments_path.exists():
+        print_log(f"Error: Segments annotation file not found at {segments_path}", logger=logger, level=logging.ERROR)
+        return {"AP": 0.0, "AP25": 0.0, "AP50": 0.0, "error": "segments_path not found"}
+    if not Path(gt_file_path).exists():
+        print_log(f"Error: GT file not found at {gt_file_path}", logger=logger, level=logging.ERROR)
+        return {"AP": 0.0, "AP25": 0.0, "AP50": 0.0, "error": "gt_file_path not found"}
+    if not Path(gt_mesh_ply_path).exists():
+        print_log(f"Error: GT mesh file not found at {gt_mesh_ply_path}", logger=logger, level=logging.ERROR)
+        return {"AP": 0.0, "AP25": 0.0, "AP50": 0.0, "error": "gt_mesh_ply_path not found"}
 
-    # print(f"{pred_instance_masks.shape = }")
-    # print(f"{pred_instance_labels.shape = }")
-    # print(f"{pred_instance_scores.shape = }")
+    print_log("Projecting predicted masks to ground truth mesh...", logger=logger)
+    pred_instance_masks, pred_instance_labels, pred_instance_scores = (
+        read_segments_anno_nn(
+            str(segments_path), str(pred_pcd_path), gt_mesh_ply_path, gt_label_path, tau=tau_value
+        )
+    )
+    print_log("Projection complete.", logger=logger)
 
-    metrics = instance_cat_agnostic_eval(
-        gt_file_path,
-        pred_instance_masks,
-        pred_instance_labels,
-        pred_instance_scores        
+    metrics_result = instance_cat_agnostic_eval(
+        gt_file_path, pred_instance_masks, pred_instance_labels, pred_instance_scores, logger=logger
     )
 
-    print(metrics)
+    print_log(f"Metrics for tau={tau_value}: {metrics_result}", logger=logger)
+    return {
+        "AP": metrics_result["all_ap"],
+        "AP25": metrics_result["all_ap_25%"],
+        "AP50": metrics_result["all_ap_50%"],
+    }
 
 
-if __name__ == '__main__':
-    main()
+
+# def main():
+#     exp_name = "latest_map"
+#     segments_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/segments_anno.json"
+#     pred_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/point_cloud.pcd"
+    
+#     gt_file_path = "./replica/ground_truth/room0.txt"
+#     gt_mesh_ply_path = "/scratch2/public_scratch/toponav/indoor-topo-loc/datasets/replica-dataset/facebookresearch/Replica-Dataset/dataset/room_0/mesh.ply"
+#     gt_label_path = gt_file_path
+
+#     print(f"Projecting predicted masks to ground truth mesh...")
+#     pred_instance_masks, pred_instance_labels, pred_instance_scores = read_segments_anno_nn(segments_path, pred_pcd_path, gt_mesh_ply_path, gt_label_path)
+
+#     print(f"Projection complete.")
+#     print(f"Pred instance masks shape: {pred_instance_masks[0].shape}")
+#     print(f"Pred instance labels shape: {pred_instance_labels[0].shape}")
+#     print(f"Pred instance scores shape: {pred_instance_scores[0].shape}")
+
+#     # print(f"{pred_instance_masks.shape = }")
+#     # print(f"{pred_instance_labels.shape = }")
+#     # print(f"{pred_instance_scores.shape = }")
+
+#     metrics = instance_cat_agnostic_eval(
+#         gt_file_path,
+#         pred_instance_masks,
+#         pred_instance_labels,
+#         pred_instance_scores        
+#     )
+
+#     print(metrics)
+
+
+# if __name__ == '__main__':
+#     main()
+
+
+
+def main_cli():
+    parser = argparse.ArgumentParser(description="Run Instance Segmentation Evaluation")
+    parser.add_argument("--map_dir", type=str, required=True, help="Path to the directory containing the map data (e.g., point_cloud.pcd, segments_anno.json)")
+    parser.add_argument("--tau", type=float, required=True, help="Tau value for read_segments_anno_nn")
+    parser.add_argument("--gt_file", type=str, required=True, help="Path to the ground truth file (e.g., 'room0.txt')")
+    parser.add_argument("--gt_mesh", type=str, required=True, help="Path to the ground truth mesh PLY file (e.g., 'mesh.ply')")
+    
+    args = parser.parse_args()
+
+    # Example of setting up a logger if you want to use mmengine.print_log more extensively
+    # from mmengine.logging import MMLogger
+    # logger = MMLogger.get_instance('instance_seg_eval')
+    logger = None # Using basic print for now for simplicity, or configure as needed
+
+    metrics = run_evaluation(args.map_dir, args.tau, args.gt_file, args.gt_mesh, logger=logger)
+    print("Evaluation Metrics:")
+    print(json.dumps(metrics, indent=4))
+
+
+if __name__ == "__main__":
+    # Old main function content is moved to main_cli and run_evaluation
+    # The original main() function might have had specific hardcoded paths.
+    # This new __main__ block uses argparse for command-line usage.
+    main_cli()
