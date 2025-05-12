@@ -190,7 +190,12 @@ class PerceptionPipeline:
             import matplotlib.pyplot as plt
 
             img_name = str(self.debug_counter).zfill(7) + ".png"
-            plot_segments(rgb1, torch.from_numpy(masks2))
+            plot_segments(rgb1, torch.from_numpy(masks1))
+            plt.savefig(self.debug_dir / "segments" / img_name)
+            plt.close()
+            self.debug_counter += 1
+            plot_segments(rgb2, torch.from_numpy(masks2))
+            img_name = str(self.debug_counter).zfill(7) + ".png"
             plt.savefig(self.debug_dir / "segments" / img_name)
             plt.close()
             self.debug_counter += 1

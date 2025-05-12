@@ -1,0 +1,10 @@
+_target_: concept_graphs.mapping.similarity.Similarity.SimilarityOT
+geom_sim:
+    _target_: concept_graphs.mapping.similarity.geometric.PointCloudOverlapClosestK
+    agg: max
+    eps: ${overlap_eps}
+    k: 10
+sinkhorn_sim:
+  _target_: concept_graphs.mapping.similarity.sinkhorn.SinkhornSemanticSimilarity
+geom_thresh: 0.5
+ot_thresh: 0.5
