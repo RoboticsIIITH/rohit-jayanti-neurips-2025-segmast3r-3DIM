@@ -41,8 +41,14 @@ def main(cfg: DictConfig):
     n_segments = 0
 
     main_map = hydra.utils.instantiate(cfg.mapping)
+    cnt = 0
 
     for obs in dataloader:
+        if cnt % cfg.subsample != 0:
+            cnt += 1
+            continue
+        print(f"Processing frame {cnt} of {len(dataloader)}")
+        cnt = 1
         segments = perception_pipeline(obs["rgb"], obs["depth"], obs["intrinsics"])
 
         if segments is None:

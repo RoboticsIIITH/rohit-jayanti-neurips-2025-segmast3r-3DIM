@@ -1,8 +1,8 @@
 import json
 import pandas as pd
 
-RESULTS_FILE = "baseline_sweep_results.json"
-TOP_K = 5 # Number of top configurations to display
+RESULTS_FILE = "/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/subsample_5_baseline_sweep_run_outputs/sweep_results.json"
+TOP_K = 10 # Number of top configurations to display
 
 def analyze_results(results_file=RESULTS_FILE, top_k=TOP_K):
     """Loads sweep results, analyzes them, and prints top-k configurations for each metric."""
