@@ -50,13 +50,14 @@ def main(cfg: DictConfig):
 
     main_map = hydra.utils.instantiate(cfg.mapping)
     obs_prev = next(iter(dataloader))
-    cnt = 0
-    print(f"Subsampling by {cfg.subsample}")
-    
+
+    print(f"Cfg dataset stride: {dataset.sequence_stride}")
+    print(f"Cfg dataset scene: {dataset.scene}")
+    print('\n')
+    log.info(f"Cfg dataset stride: {dataset.sequence_stride}")
+    log.info(f"Cfg dataset scene: {dataset.scene}")
+
     for obs_curr in dataloader:
-        if cnt < cfg.subsample:
-            cnt += 1
-            continue
         segments = perception_pipeline(
             obs_prev["rgb"],
             obs_prev["depth"],
@@ -83,7 +84,6 @@ def main(cfg: DictConfig):
             map_segments=main_map.n_segments,
             detected_segments=n_segments,
         )
-        cnt = 0
 
     # Postprocessing
     main_map.filter_min_segments(n_min_segments=cfg.final_min_segments, grace=False)
