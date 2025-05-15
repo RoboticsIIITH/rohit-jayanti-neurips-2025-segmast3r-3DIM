@@ -74,9 +74,11 @@ def main(pcd_path, segments_anno_path, output_pcd_path):
 # Example usage
 
 exp_name = "latest_map"
-segments_anno_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/segments_anno.json"
-pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/point_cloud.pcd"
+run_name = "stride_50_baseline_office4_sweep_run_outputs"
 
-output_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/colored_pcd.pcd"
+segments_anno_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/{run_name}/{exp_name}/segments_anno.json"
+pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/{run_name}/{exp_name}/point_cloud.pcd"
+
+output_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/{run_name}/{exp_name}/colored_pcd.pcd"
 
 main(pcd_path, segments_anno_path, output_pcd_path)
