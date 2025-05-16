@@ -74,9 +74,10 @@ def main(pcd_path, segments_anno_path, output_pcd_path):
 # Example usage
 # exp_name = "replica_low_room0_cg-detector_2025-05-06-12-57-39.353768"
 exp_name = "latest_map"
-segments_anno_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/segments_anno.json"
-pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/point_cloud.pcd"
+run_name = "stride_50_ours_office3_sweep_run_outputs"
+segments_anno_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/{run_name}/{exp_name}/segments_anno.json"
+pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/{run_name}/{exp_name}/point_cloud.pcd"
 
-output_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/cnodes_out_baseline/{exp_name}/colored_pcd.pcd"
+output_pcd_path = f"/scratch2/public_scratch/toponav/indoor-topo-loc/exps/swayam/{run_name}/{exp_name}/colored_pcd.pcd"
 
 main(pcd_path, segments_anno_path, output_pcd_path)
